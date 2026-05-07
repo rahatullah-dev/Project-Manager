@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Product Manager</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <!-- Top Navigation Bar -->
+    <nav class="top-nav">
+        <div class="nav-left">
+            <div class="breadcrumb">
+                <a href="#">Dashboard</a>
+                <span>/</span>
+                Product Manager
+            </div>
+        </div>
+        <div class="nav-center">
+            <span class="menu-icon">☰</span>
+            <h1 class="nav-title">Product Manager</h1>
+        </div>
+        <div class="nav-right">
+            <div class="search-container">
+                <span class="search-icon">🔍</span>
+                <input type="text" class="search-input" placeholder="Search">
+            </div>
+            <span class="nav-icon">⊞</span>
+            <span class="nav-icon">🔔</span>
+            <div class="user-avatar">U</div>
+        </div>
+    </nav>
+
+    <div class="container">
+        <!-- Left Side: Form Section -->
+        <div class="form-section">
+            <div class="form-card">
+                <div class="form-header">
+                    <div class="form-icon">+</div>
+                    <h2 class="form-title">Add New Product</h2>
+                    <div class="form-actions">
+                        <button class="action-btn">↥</button>
+                        <button class="action-btn">🗑</button>
+                    </div>
+                </div>
+                
+                <form class="product-form">
+                    <div class="form-group">
+                        <label for="product-name" class="form-label">Product Name</label>
+                        <input 
+                            type="text" 
+                            id="product-name" 
+                            class="form-input" 
+                            placeholder="Aero X1 Headphones"
+                        >
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="product-description" class="form-label">Product Description</label>
+                        <textarea 
+                            id="product-description" 
+                            class="form-textarea" 
+                            placeholder="Noise-cancelling wireless headphones with 40h battery..."
+                        ></textarea>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label class="form-label">Upload Product Image</label>
+                        <div class="file-upload">
+                            <input 
+                                type="file" 
+                                id="product-image" 
+                                class="form-file-input" 
+                                accept="image/*"
+                            >
+                            <div class="upload-icon-wrapper">
+                                <span class="upload-icon">↑</span>
+                            </div>
+                            <span class="upload-text">Drag & Drop Image</span>
+                            <span class="upload-hint">Size / Format: rgba(0,0,0,005)</span>
+                            <button type="button" class="browse-button">Browse File</button>
+                        </div>
+                    </div>
+                    
+                    <button type="submit" class="add-product-button">
+                        <span>+</span> Add Product
+                    </button>
+                </form>
+            </div>
+        </div>
+        
+        <!-- Right Side: Product Display Section -->
+        <div class="product-display-section">
+            <div class="product-grid">
+                <!-- Products rendered dynamically by JavaScript -->
+            </div>
+        </div>
+    </div>
+    <!-- Firebase SDKs -->
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
+    <script src="firebase-config.js"></script>
+    <script src="cloudinary-config.js"></script>
+    <script src="script.js"></script>
+</body>
+</html>

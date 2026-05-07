@@ -96,6 +96,42 @@
             </div>
         </div>
     </div>
+    <!-- Edit Modal -->
+    <div class="modal-overlay" id="edit-modal">
+        <div class="modal-card">
+            <div class="modal-header">
+                <div class="modal-icon">✎</div>
+                <h2 class="modal-title">Edit Product</h2>
+                <button type="button" class="modal-close" id="modal-close">&times;</button>
+            </div>
+            <form class="modal-form" id="modal-form">
+                <div class="form-group">
+                    <label for="modal-product-name" class="form-label">Product Name</label>
+                    <input type="text" id="modal-product-name" class="form-input" placeholder="Product name">
+                </div>
+                <div class="form-group">
+                    <label for="modal-product-description" class="form-label">Product Description</label>
+                    <textarea id="modal-product-description" class="form-textarea" placeholder="Description..."></textarea>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Update Product Image</label>
+                    <div class="file-upload" id="modal-file-upload">
+                        <input type="file" id="modal-product-image" class="form-file-input" accept="image/*">
+                        <div class="upload-icon-wrapper">
+                            <span class="upload-icon">↑</span>
+                        </div>
+                        <span class="upload-text">Drag & Drop Image</span>
+                        <span class="upload-hint">Size / Format: rgba(0,0,0,005)</span>
+                        <button type="button" class="browse-button" id="modal-browse-button">Browse File</button>
+                    </div>
+                </div>
+                <button type="submit" class="add-product-button" id="modal-submit-btn" style="background: linear-gradient(135deg, #10b981 0%, #059669 100%);">
+                    <span>✓</span> Update Product
+                </button>
+            </form>
+        </div>
+    </div>
+
     <!-- Firebase SDKs -->
     <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>

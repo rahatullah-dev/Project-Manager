@@ -14,16 +14,32 @@ document.addEventListener('DOMContentLoaded', () => {
     const formTitle = document.querySelector('.form-title');
     const formIcon = document.querySelector('.form-icon');
 
+    // Modal DOM Elements
+    const modalOverlay = document.getElementById('edit-modal');
+    const modalForm = document.getElementById('modal-form');
+    const modalNameInput = document.getElementById('modal-product-name');
+    const modalDescInput = document.getElementById('modal-product-description');
+    const modalFileInput = document.getElementById('modal-product-image');
+    const modalFileUploadArea = document.getElementById('modal-file-upload');
+    const modalBrowseBtn = document.getElementById('modal-browse-button');
+    const modalSubmitBtn = document.getElementById('modal-submit-btn');
+    const modalCloseBtn = document.getElementById('modal-close');
+
     // Firestore references (from firebase-config.js)
     const productsRef = db.collection('products');
 
     // State
     let products = [];
-    let editingId = null;
     let uploadedFile = null;
     let uploadedImagePreview = null;
     let isSubmitting = false;
     let unsubscribe = null;
+
+    // Modal State
+    let modalEditingId = null;
+    let modalUploadedFile = null;
+    let modalUploadedImagePreview = null;
+    let modalIsSubmitting = false;
 
     // Initialize: listen to Firestore in real-time
     initFirestore();
@@ -108,33 +124,18 @@ document.addEventListener('DOMContentLoaded', () => {
 
             const timestampValue = firebase.firestore.FieldValue.serverTimestamp();
 
-            if (editingId) {
-                console.log('[Submit] Updating product:', editingId);
-                const updateData = {
-                    name,
-                    description,
-                    updatedAt: timestampValue
-                };
-                if (imageUrl) updateData.image = imageUrl;
+            console.log('[Submit] Adding new product...');
+            const newProduct = {
+                name,
+                description,
+                image: imageUrl || getPlaceholderImage(name),
+                createdAt: timestampValue,
+                updatedAt: timestampValue
+            };
 
-                await productsRef.doc(editingId).update(updateData);
-                resetEditMode();
-                showToast('Product updated successfully');
-                console.log('[Submit] Update complete');
-            } else {
-                console.log('[Submit] Adding new product...');
-                const newProduct = {
-                    name,
-                    description,
-                    image: imageUrl || getPlaceholderImage(name),
-                    createdAt: timestampValue,
-                    updatedAt: timestampValue
-                };
-
-                await productsRef.add(newProduct);
-                showToast('Product added successfully');
-                console.log('[Submit] Add complete');
-            }
+            await productsRef.add(newProduct);
+            showToast('Product added successfully');
+            console.log('[Submit] Add complete');
 
             clearForm();
         } catch (error) {
@@ -146,6 +147,82 @@ document.addEventListener('DOMContentLoaded', () => {
             console.log('[Submit] Done');
         }
     });
+
+    // Modal Form Submit (Update only)
+    modalForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (!validateModalForm() || modalIsSubmitting) return;
+
+        let submitTimeout = setTimeout(() => {
+            console.warn('Modal submit timed out');
+            setModalSubmitting(false);
+            showToast('Request timed out. Check your internet or Firebase rules.', 'error');
+        }, 12000);
+
+        setModalSubmitting(true);
+        console.log('[Modal Submit] Starting...');
+
+        try {
+            if (typeof db === 'undefined' || !db) {
+                throw new Error('Firebase Firestore is not initialized.');
+            }
+            if (typeof firebase === 'undefined' || !firebase.firestore) {
+                throw new Error('Firebase SDK not loaded properly.');
+            }
+
+            const name = modalNameInput.value.trim();
+            const description = modalDescInput.value.trim() || 'No description provided';
+            let imageUrl = null;
+
+            if (modalUploadedFile) {
+                console.log('[Modal Submit] Uploading image to Cloudinary...');
+                showToast('Uploading image...');
+                try {
+                    imageUrl = await uploadImageToCloudinary(modalUploadedFile);
+                    console.log('[Modal Submit] Image uploaded:', imageUrl);
+                } catch (imgErr) {
+                    console.warn('[Modal Submit] Image upload failed:', imgErr.message);
+                    showToast('Image upload failed, saving without image', 'error');
+                    imageUrl = null;
+                }
+            }
+
+            const timestampValue = firebase.firestore.FieldValue.serverTimestamp();
+            const updateData = {
+                name,
+                description,
+                updatedAt: timestampValue
+            };
+            if (imageUrl) updateData.image = imageUrl;
+
+            await productsRef.doc(modalEditingId).update(updateData);
+            showToast('Product updated successfully');
+            console.log('[Modal Submit] Update complete');
+            closeModal();
+        } catch (error) {
+            console.error('[Modal Submit] Error:', error);
+            showToast('Failed to update: ' + error.message, 'error');
+        } finally {
+            clearTimeout(submitTimeout);
+            setModalSubmitting(false);
+            console.log('[Modal Submit] Done');
+        }
+    });
+
+    // Validate Modal Form
+    function validateModalForm() {
+        const name = modalNameInput.value.trim();
+        if (!name) {
+            modalNameInput.focus();
+            showToast('Product name is required', 'error');
+            modalNameInput.style.borderColor = '#ef4444';
+            setTimeout(() => {
+                modalNameInput.style.borderColor = '';
+            }, 2000);
+            return false;
+        }
+        return true;
+    }
 
     // Upload image to Cloudinary (unsigned upload via fetch)
     async function uploadImageToCloudinary(file) {
@@ -228,31 +305,36 @@ document.addEventListener('DOMContentLoaded', () => {
         reader.readAsDataURL(file);
     }
 
-    // Show selected image preview in upload area
-    function showImagePreview(dataUrl) {
-        let preview = fileUploadArea.querySelector('.upload-preview');
+    // Generic image preview helpers
+    function showImagePreviewInArea(area, dataUrl) {
+        let preview = area.querySelector('.upload-preview');
         if (!preview) {
             preview = document.createElement('img');
             preview.className = 'upload-preview';
-            fileUploadArea.appendChild(preview);
+            area.appendChild(preview);
         }
         preview.src = dataUrl;
-
-        // Hide the default upload text/icons when preview is showing
-        fileUploadArea.querySelector('.upload-icon-wrapper').style.display = 'none';
-        fileUploadArea.querySelector('.upload-text').style.display = 'none';
-        fileUploadArea.querySelector('.upload-hint').style.display = 'none';
-        fileUploadArea.querySelector('.browse-button').textContent = 'Change Image';
+        area.querySelector('.upload-icon-wrapper').style.display = 'none';
+        area.querySelector('.upload-text').style.display = 'none';
+        area.querySelector('.upload-hint').style.display = 'none';
+        area.querySelector('.browse-button').textContent = 'Change Image';
     }
 
-    // Clear image preview
-    function clearImagePreview() {
-        const preview = fileUploadArea.querySelector('.upload-preview');
+    function clearImagePreviewInArea(area) {
+        const preview = area.querySelector('.upload-preview');
         if (preview) preview.remove();
-        fileUploadArea.querySelector('.upload-icon-wrapper').style.display = '';
-        fileUploadArea.querySelector('.upload-text').style.display = '';
-        fileUploadArea.querySelector('.upload-hint').style.display = '';
-        fileUploadArea.querySelector('.browse-button').textContent = 'Browse File';
+        area.querySelector('.upload-icon-wrapper').style.display = '';
+        area.querySelector('.upload-text').style.display = '';
+        area.querySelector('.upload-hint').style.display = '';
+        area.querySelector('.browse-button').textContent = 'Browse File';
+    }
+
+    function showImagePreview(dataUrl) {
+        showImagePreviewInArea(fileUploadArea, dataUrl);
+    }
+
+    function clearImagePreview() {
+        clearImagePreviewInArea(fileUploadArea);
     }
 
     // Search
@@ -267,7 +349,6 @@ document.addEventListener('DOMContentLoaded', () => {
     // Clear Form Button (trash icon)
     clearFormBtn.addEventListener('click', () => {
         clearForm();
-        if (editingId) resetEditMode();
     });
 
     // Export Button (upload icon)
@@ -330,49 +411,47 @@ document.addEventListener('DOMContentLoaded', () => {
                     <img src="${product.image || getPlaceholderImage(product.name)}" alt="${escapeHtml(product.name)}" class="product-image" loading="lazy" onerror="this.onerror=null;this.src='https://placehold.co/300x200/e2e8f0/475569?text=No+Image'">
                     <div class="product-actions">
                         <button class="action-button edit-btn" data-id="${product.id}">✎</button>
-                        <button class="action-button delete delete-btn" data-id="${product.id}">×</button>
                     </div>
                 </div>
                 <div class="product-info">
                     <h3 class="product-name">${escapeHtml(product.name)}</h3>
                     <p class="product-description">${escapeHtml(product.description)}</p>
+                    <div class="card-footer">
+                        <button class="card-delete-btn delete-btn" data-id="${product.id}">Delete</button>
+                    </div>
                 </div>
             </div>
         `).join('');
     }
 
-    // Start Editing
+    // Open Edit Modal
     function startEdit(id) {
         const product = products.find(p => p.id === id);
         if (!product) return;
 
-        editingId = id;
-        nameInput.value = product.name;
-        descInput.value = product.description;
-        uploadedFile = null;
-        uploadedImagePreview = null;
-        fileInput.value = '';
+        modalEditingId = id;
+        modalNameInput.value = product.name;
+        modalDescInput.value = product.description;
+        modalUploadedFile = null;
+        modalUploadedImagePreview = null;
+        modalFileInput.value = '';
+        clearImagePreviewInArea(modalFileUploadArea);
 
-        formTitle.textContent = 'Edit Product';
-        formIcon.textContent = '✎';
-        submitBtn.innerHTML = '<span>✓</span> Update Product';
-        submitBtn.style.background = 'linear-gradient(135deg, #10b981 0%, #059669 100%)';
-        submitBtn.style.boxShadow = 'none';
-
-        nameInput.focus();
-        showToast('Editing product: ' + product.name);
+        modalOverlay.classList.add('show');
+        document.body.style.overflow = 'hidden';
+        modalNameInput.focus();
     }
 
-    // Reset Edit Mode
-    function resetEditMode() {
-        editingId = null;
-        uploadedFile = null;
-        uploadedImagePreview = null;
-        formTitle.textContent = 'Add New Product';
-        formIcon.textContent = '+';
-        submitBtn.innerHTML = '<span>+</span> Add Product';
-        submitBtn.style.background = '';
-        submitBtn.style.boxShadow = '';
+    // Close Edit Modal
+    function closeModal() {
+        modalOverlay.classList.remove('show');
+        document.body.style.overflow = '';
+        modalEditingId = null;
+        modalUploadedFile = null;
+        modalUploadedImagePreview = null;
+        modalFileInput.value = '';
+        clearImagePreviewInArea(modalFileUploadArea);
+        setModalSubmitting(false);
     }
 
     // Delete Product from Firestore
@@ -432,18 +511,23 @@ document.addEventListener('DOMContentLoaded', () => {
         submitBtn.disabled = value;
         if (value) {
             submitBtn.classList.add('loading');
-            const originalText = editingId
-                ? '<span>✓</span> Update Product'
-                : '<span>+</span> Add Product';
-            submitBtn.dataset.originalText = originalText;
             submitBtn.innerHTML = '<span class="btn-spinner"></span> Saving...';
         } else {
             submitBtn.classList.remove('loading');
-            if (editingId) {
-                submitBtn.innerHTML = '<span>✓</span> Update Product';
-            } else {
-                submitBtn.innerHTML = '<span>+</span> Add Product';
-            }
+            submitBtn.innerHTML = '<span>+</span> Add Product';
+        }
+    }
+
+    // Loading state on modal submit button
+    function setModalSubmitting(value) {
+        modalIsSubmitting = value;
+        modalSubmitBtn.disabled = value;
+        if (value) {
+            modalSubmitBtn.classList.add('loading');
+            modalSubmitBtn.innerHTML = '<span class="btn-spinner"></span> Saving...';
+        } else {
+            modalSubmitBtn.classList.remove('loading');
+            modalSubmitBtn.innerHTML = '<span>✓</span> Update Product';
         }
     }
 
@@ -480,6 +564,66 @@ document.addEventListener('DOMContentLoaded', () => {
         const encoded = encodeURIComponent(name.substring(0, 20));
         return `https://placehold.co/300x200/e2e8f0/475569?text=${encoded}`;
     }
+
+    // Modal File Input Change
+    modalFileInput.addEventListener('change', handleModalFileSelect);
+
+    // Modal Browse Button Click
+    modalBrowseBtn.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        modalFileInput.click();
+    });
+
+    // Modal Drag & Drop
+    ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
+        modalFileUploadArea.addEventListener(eventName, preventDefaults, false);
+    });
+
+    modalFileUploadArea.addEventListener('dragenter', () => modalFileUploadArea.classList.add('drag-over'));
+    modalFileUploadArea.addEventListener('dragover', () => modalFileUploadArea.classList.add('drag-over'));
+    modalFileUploadArea.addEventListener('dragleave', (e) => {
+        if (!modalFileUploadArea.contains(e.relatedTarget)) {
+            modalFileUploadArea.classList.remove('drag-over');
+        }
+    });
+    modalFileUploadArea.addEventListener('drop', (e) => {
+        modalFileUploadArea.classList.remove('drag-over');
+        const files = e.dataTransfer.files;
+        if (files.length) {
+            modalFileInput.files = files;
+            handleModalFileSelect({ target: modalFileInput });
+        }
+    });
+
+    function handleModalFileSelect(e) {
+        const file = e.target.files[0];
+        if (!file) return;
+        if (!file.type.startsWith('image/')) {
+            showToast('Please select an image file', 'error');
+            modalFileInput.value = '';
+            return;
+        }
+        modalUploadedFile = file;
+        const reader = new FileReader();
+        reader.onload = (event) => {
+            modalUploadedImagePreview = event.target.result;
+            showImagePreviewInArea(modalFileUploadArea, modalUploadedImagePreview);
+            showToast('Image selected: ' + file.name);
+        };
+        reader.readAsDataURL(file);
+    }
+
+    // Modal Close Handlers
+    modalCloseBtn.addEventListener('click', closeModal);
+    modalOverlay.addEventListener('click', (e) => {
+        if (e.target === modalOverlay) closeModal();
+    });
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && modalOverlay.classList.contains('show')) {
+            closeModal();
+        }
+    });
 
     // Cleanup on page unload
     window.addEventListener('beforeunload', () => {
